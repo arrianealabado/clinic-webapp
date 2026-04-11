@@ -6,22 +6,33 @@ import '../providers/app_provider.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/patient_vitals_dialog.dart';
 import '../models/patient.dart';
-import '../models/alert_model.dart';
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  final void Function(String)? onNavigate;
+  const DashboardScreen({super.key, this.onNavigate});
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = context.watch<AppProvider>();
+
+    if (appProvider.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
     return Column(
       children: [
         TopBar(
-          onProfileTap: () {},
+          onProfileTap: () {
+            if (onNavigate != null) onNavigate!('/settings');
+          },
+          onNavigate: onNavigate,
         ),
         Expanded(
           child: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(MediaQuery.of(context).size.width < 768 ? 12 : 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -29,20 +40,31 @@ class DashboardScreen extends StatelessWidget {
                   const SizedBox(height: 32),
                   _buildStatsRow(context),
                   const SizedBox(height: 32),
-                  _buildSectionTitle('Smart Watch Users'),
+                  _buildSectionTitle(context, 'Smart Watch Users'),
                   const SizedBox(height: 16),
                   _buildSmartWatchUsersList(context),
                   const SizedBox(height: 32),
-                  _buildSectionTitle('High-Risk Patients'),
+                  _buildSectionTitle(context, 'High-Risk Patients'),
                   const SizedBox(height: 16),
                   _buildHighRiskPatients(context),
                   const SizedBox(height: 32),
-                  _buildSectionTitle('Real-Time Vitals Summary'),
+                  _buildSectionTitle(context, 'Real-Time Vitals Summary'),
                   const SizedBox(height: 16),
                   _buildVitalsGrid(context),
                   const SizedBox(height: 32),
-                  _buildSectionTitle('Recent Alerts'),
-                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildSectionTitle(context, 'Recent Alerts'),
+                      TextButton(
+                        onPressed: () {
+                          if (onNavigate != null) onNavigate!('/alerts');
+                        },
+                        child: const Text('View All', style: TextStyle(color: AppColors.primary, fontSize: 13)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   _buildRecentAlerts(context),
                 ],
               ),
@@ -53,25 +75,55 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  String _displayName(String? fullName) {
+    if (fullName == null || fullName.isEmpty) return 'User';
+    final parts = fullName.split(' ');
+    // Skip titles like "Dr.", "Nurse", "Admin" to get the actual first name
+    const titles = {'dr.', 'dr', 'nurse', 'prof.', 'prof', 'mr.', 'mr', 'mrs.', 'mrs', 'ms.', 'ms'};
+    for (final part in parts) {
+      if (!titles.contains(part.toLowerCase())) return part;
+    }
+    return parts.last; // fallback to last part if all parts are titles
+  }
+
   Widget _buildHeader(BuildContext context) {
-    final user = context.read<AuthProvider>().user;
+    final user = context.watch<AuthProvider>().user;
+    final t = AppColors.themed(context);
+    final role = user?.role?.toLowerCase() ?? '';
+    String prefix;
+    switch (role) {
+      case 'doctor':
+        prefix = 'Dr.';
+        break;
+      case 'nurse':
+        prefix = 'Nurse';
+        break;
+      case 'admin':
+        prefix = 'Admin';
+        break;
+      default:
+        prefix = '';
+    }
+    final greeting = prefix.isNotEmpty
+        ? 'Welcome, $prefix ${_displayName(user?.name)}!'
+        : 'Welcome, ${_displayName(user?.name)}!';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Welcome, ${user?.name.split(' ').first ?? 'User'}!',
-          style: const TextStyle(
+          greeting,
+          style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            color: t.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Dominican Smart Watch - Health Monitoring Dashboard',
           style: TextStyle(
             fontSize: 14,
-            color: AppColors.textSecondary,
+            color: t.textSecondary,
           ),
         ),
       ],
@@ -84,25 +136,27 @@ class DashboardScreen extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _buildStatCard('Active Patients', appProvider.activePatients.toString(), AppColors.primary),
+          _buildStatCard('Active Patients', appProvider.activePatients.toString(), AppColors.themed(context).primary),
           const SizedBox(width: 16),
-          _buildStatCard('Alerts Today', appProvider.alertsToday.toString(), AppColors.warning),
+          _buildStatCard('Alerts Today', appProvider.alertsToday.toString(), AppColors.themed(context).warning),
           const SizedBox(width: 16),
-          _buildStatCard('Devices Online', appProvider.devicesOnline.toString(), AppColors.accent),
+          _buildStatCard('Devices Online', appProvider.devicesOnline.toString(), AppColors.themed(context).accent),
           const SizedBox(width: 16),
-          _buildStatCard('Critical', appProvider.criticalPatients.toString(), AppColors.danger),
+          _buildStatCard('Critical', appProvider.criticalPatients.toString(), AppColors.themed(context).danger),
         ],
       ),
     );
   }
 
   Widget _buildStatCard(String title, String value, Color color) {
+    return Builder(builder: (context) {
+    final t = AppColors.themed(context);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: t.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.divider),
+        border: Border.all(color: t.divider),
       ),
       constraints: const BoxConstraints(minWidth: 160),
       child: Column(
@@ -110,9 +164,9 @@ class DashboardScreen extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: AppColors.textSecondary,
+              color: t.textSecondary,
             ),
           ),
           const SizedBox(height: 8),
@@ -134,130 +188,133 @@ class DashboardScreen extends StatelessWidget {
         ],
       ),
     );
+    });
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.bold,
-        color: AppColors.textPrimary,
+        color: AppColors.themed(context).textPrimary,
       ),
     );
   }
 
   Widget _buildHighRiskPatients(BuildContext context) {
     final appProvider = context.watch<AppProvider>();
-    final patients = appProvider.patients.where((p) => p.riskLevel == 'Critical' || p.riskLevel == 'High').take(5).toList();
+    final patients = appProvider.patients.where((p) => p.riskLevel == 'Critical' || p.riskLevel == 'High').toList();
 
     if (patients.isEmpty) {
-      return const Text('No high-risk patients.', style: TextStyle(color: AppColors.textSecondary));
+      return Text('No high-risk patients.', style: TextStyle(color: AppColors.themed(context).textSecondary));
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: patients
-            .map((p) => Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: InkWell(
-                    onTap: () {
-                      // Navigate to patient using appProvider's search (mocking linking)
-                      appProvider.setGlobalSearch(p.name);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 280,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: p.riskLevel == 'Critical'
-                              ? AppColors.danger
-                              : AppColors.warning,
-                          width: 2,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final t = AppColors.themed(context);
+        final cardWidth = constraints.maxWidth < 600
+            ? (constraints.maxWidth - 16) / 2
+            : 280.0;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: patients.map((p) => InkWell(
+            onTap: () => _showPatientVitalsSummary(context, p),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: cardWidth.clamp(200.0, 320.0),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: t.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: p.riskLevel == 'Critical'
+                      ? t.danger
+                      : t.warning,
+                  width: 2,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          p.name,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: t.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                p.name,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: p.riskLevel == 'Critical'
-                                      ? AppColors.danger.withOpacity(0.1)
-                                      : AppColors.warning.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  p.riskLevel,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: p.riskLevel == 'Critical'
-                                        ? AppColors.danger
-                                        : AppColors.warning,
-                                  ),
-                                ),
-                              ),
-                            ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.riskLevel == 'Critical'
+                              ? t.danger.withOpacity(0.1)
+                              : t.warning.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          p.riskLevel,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: p.riskLevel == 'Critical'
+                                ? t.danger
+                                : t.warning,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            p.condition,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 400),
-                                child: Text(
-                                  '${p.heartRate} bpm',
-                                  key: ValueKey('${p.id}-${p.heartRate}'),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                'Synced ${p.lastSync}',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    p.condition,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: t.textSecondary,
                     ),
                   ),
-                ))
-            .toList(),
-      ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 400),
+                        child: Text(
+                          '${p.heartRate} bpm',
+                          key: ValueKey('${p.id}-${p.heartRate}'),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: t.textPrimary,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Synced ${p.lastSync}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          )).toList(),
+        );
+      },
     );
   }
 
@@ -266,33 +323,35 @@ class DashboardScreen extends StatelessWidget {
     final isMobile = MediaQuery.of(context).size.width < 768;
     return GridView.count(
       crossAxisCount: isMobile ? 2 : 4,
-      childAspectRatio: isMobile ? 1.5 : 2.0,
+      childAspectRatio: isMobile ? 1.5 : 1.8,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 16,
       crossAxisSpacing: 16,
       children: [
-        _buildVitalCard('Avg Heart Rate', '${appProvider.avgHeartRate.toStringAsFixed(0)} bpm', '60-100', AppColors.primary, Icons.favorite),
-        _buildVitalCard('Avg SpO2', '${appProvider.avgSpo2.toStringAsFixed(1)}%', '95-100%', AppColors.accent, Icons.water_drop),
-        _buildVitalCard('Avg Steps', '${appProvider.avgSteps} steps', '0-10000', AppColors.warning, Icons.directions_walk),
-        _buildVitalCard('Temperature', '${appProvider.avgTemperature.toStringAsFixed(1)}°F', '97-99°F', AppColors.info, Icons.thermostat),
+        _buildVitalCard(context, 'Avg Heart Rate', '${appProvider.avgHeartRate.toStringAsFixed(0)} bpm', '60-100', AppColors.themed(context).primary, Icons.favorite),
+        _buildVitalCard(context, 'Avg SpO2', '${appProvider.avgSpo2.toStringAsFixed(1)}%', '95-100%', AppColors.themed(context).accent, Icons.water_drop),
+        _buildVitalCard(context, 'Avg Steps', '${appProvider.avgSteps} steps', '0-10000', AppColors.themed(context).warning, Icons.directions_walk),
+        _buildVitalCard(context, 'Temperature', '${appProvider.avgTemperature.toStringAsFixed(1)}°F', '97-99°F', AppColors.themed(context).info, Icons.thermostat),
       ],
     );
   }
 
   Widget _buildVitalCard(
+    BuildContext context,
     String title,
     String value,
     String range,
     Color color,
     IconData icon,
   ) {
+    final t = AppColors.themed(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: t.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.divider),
+        border: Border.all(color: t.divider),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.03),
@@ -310,9 +369,9 @@ class DashboardScreen extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: t.textSecondary,
                 ),
               ),
               Icon(icon, color: color, size: 16),
@@ -332,9 +391,9 @@ class DashboardScreen extends StatelessWidget {
           ),
           Text(
             'Range: $range',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
-              color: AppColors.textHint,
+              color: t.textHint,
             ),
           ),
         ],
@@ -346,25 +405,26 @@ class DashboardScreen extends StatelessWidget {
     final appProvider = context.watch<AppProvider>();
     final alerts = appProvider.alerts.toList();
     // sort alerts by simulating newer ones first (just reverse for mock purposes)
-    final recentAlerts = alerts.reversed.take(3).toList();
+    final recentAlerts = alerts.reversed.take(5).toList();
 
     if (recentAlerts.isEmpty) {
-      return const Text('No recent alerts.', style: TextStyle(color: AppColors.textSecondary));
+      return Text('No recent alerts.', style: TextStyle(color: AppColors.themed(context).textSecondary));
     }
 
+    final t = AppColors.themed(context);
     return Column(
       children: recentAlerts
           .map((alert) => Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: t.surface,
                   borderRadius: BorderRadius.circular(8),
                   border: Border(
                     left: BorderSide(
                       color: alert.severity == 'critical'
-                          ? AppColors.danger
-                          : AppColors.warning,
+                          ? AppColors.themed(context).danger
+                          : AppColors.themed(context).warning,
                       width: 4,
                     ),
                   ),
@@ -378,17 +438,17 @@ class DashboardScreen extends StatelessWidget {
                         children: [
                           Text(
                             alert.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              color: t.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${alert.patient} • ${alert.timestamp}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: t.textSecondary,
                             ),
                           ),
                         ],
@@ -396,9 +456,11 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     IconButton(
                       icon: const Icon(Icons.arrow_forward_ios, size: 16),
-                      color: AppColors.textSecondary,
+                      color: t.textSecondary,
                       onPressed: () {
-                          // Normally navigate to alerts screen
+                        if (onNavigate != null) {
+                          onNavigate!('/alerts');
+                        }
                       },
                     ),
                   ],
@@ -413,8 +475,10 @@ class DashboardScreen extends StatelessWidget {
     final patients = appProvider.patients;
 
     if (patients.isEmpty) {
-      return const Text('No patients.', style: TextStyle(color: AppColors.textSecondary));
+      return Text('No patients.', style: TextStyle(color: AppColors.themed(context).textSecondary));
     }
+
+    final t = AppColors.themed(context);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -430,11 +494,11 @@ class DashboardScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: AppColors.primary.withOpacity(0.1),
+                      backgroundColor: AppColors.themed(context).primary.withOpacity(0.1),
                       child: Text(
                         p.name.substring(0, 1),
-                        style: const TextStyle(
-                          color: AppColors.primary,
+                        style: TextStyle(
+                          color: AppColors.themed(context).primary,
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
@@ -448,12 +512,12 @@ class DashboardScreen extends StatelessWidget {
                         height: 14,
                         decoration: BoxDecoration(
                           color: p.riskLevel == 'Critical' 
-                              ? AppColors.danger 
+                              ? AppColors.themed(context).danger 
                               : (p.riskLevel == 'High' 
-                                  ? AppColors.warning 
+                                  ? AppColors.themed(context).warning 
                                   : AppColors.success),
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.background, width: 2),
+                          border: Border.all(color: t.background, width: 2),
                         ),
                       ),
                     ),
@@ -462,7 +526,7 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   p.name.split(' ').first,
-                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                  style: TextStyle(color: t.textPrimary, fontSize: 14),
                 ),
               ],
             ),

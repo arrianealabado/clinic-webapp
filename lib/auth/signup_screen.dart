@@ -63,26 +63,51 @@ class _SignupScreenState extends State<SignupScreen> {
     );
 
     if (success && mounted) {
-      Navigator.of(context).pushReplacementNamed('/dashboard');
+      if (authProvider.needsEmailConfirmation) {
+        // Email confirmation is ON — show message, don't navigate yet
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Check your email'),
+            content: Text(
+              'A confirmation link has been sent to ${_emailController.text.trim()}.\n\nPlease click the link in the email to activate your account, then log in.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  Navigator.of(context).pushReplacementNamed('/login');
+                },
+                child: const Text('Go to Login'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        Navigator.of(context).pushReplacementNamed('/dashboard');
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = AppColors.themed(context);
     return Scaffold(
-      backgroundColor: AppColors.lightOffWhite,
+      backgroundColor: isDark ? const Color(0xFF121212) : AppColors.lightOffWhite,
       body: Stack(
         children: [
           // Background blobs
           Positioned(
             top: -80,
             right: -60,
-            child: _Blob(size: 280, color1: AppColors.softOrange, color2: AppColors.vibrantOrange, opacity: 0.55),
+            child: _Blob(size: 280, color1: AppColors.softOrange, color2: AppColors.vibrantOrange, opacity: isDark ? 0.20 : 0.55),
           ),
           Positioned(
             bottom: -50,
             left: -50,
-            child: _Blob(size: 200, color1: AppColors.softOrange, color2: AppColors.vibrantOrange, opacity: 0.35),
+            child: _Blob(size: 200, color1: AppColors.softOrange, color2: AppColors.vibrantOrange, opacity: isDark ? 0.15 : 0.35),
           ),
 
           // Centered scrollable content
@@ -103,19 +128,19 @@ class _SignupScreenState extends State<SignupScreen> {
                     child: const Icon(Icons.health_and_safety, color: Colors.white, size: 32),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Create your account',
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: t.textPrimary,
                       letterSpacing: -0.5,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Join the St. Dominic Health Monitoring System',
-                    style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 14, color: t.textSecondary),
                   ),
                   const SizedBox(height: 28),
 
@@ -125,13 +150,13 @@ class _SignupScreenState extends State<SignupScreen> {
                     constraints: const BoxConstraints(maxWidth: 520),
                     padding: const EdgeInsets.all(32),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: t.surface,
                       borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [
+                      boxShadow: [
                         BoxShadow(
-                          color: Color(0x0F000000),
+                          color: isDark ? Colors.black.withOpacity(0.3) : const Color(0x0F000000),
                           blurRadius: 24,
-                          offset: Offset(0, 8),
+                          offset: const Offset(0, 8),
                         ),
                       ],
                     ),
@@ -225,7 +250,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Role', style: _labelStyle),
+                                    Text('Role', style: _labelStyle),
                                     const SizedBox(height: 8),
                                     _dropdownField<String>(
                                       value: _selectedRole,
@@ -262,7 +287,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Shift Schedule', style: _labelStyle),
+                              const Text('Shift Schedule', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                               const SizedBox(height: 8),
                               _dropdownField<String>(
                                 value: _selectedShift,
@@ -295,7 +320,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                     icon: Icon(
                                       _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                                       size: 17,
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.themed(context).textSecondary,
                                     ),
                                     onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                                   ),
@@ -318,7 +343,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                     icon: Icon(
                                       _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                                       size: 17,
-                                      color: AppColors.textSecondary,
+                                      color: AppColors.themed(context).textSecondary,
                                     ),
                                     onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
                                   ),
@@ -401,13 +426,14 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  static const _labelStyle = TextStyle(
+  TextStyle get _labelStyle => TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    color: AppColors.textSecondary,
+    color: AppColors.themed(context).textSecondary,
   );
 
   Widget _sectionLabel(String label) {
+    final t = AppColors.themed(context);
     return Row(
       children: [
         Container(
@@ -421,7 +447,7 @@ class _SignupScreenState extends State<SignupScreen> {
         const SizedBox(width: 8),
         Text(
           label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.textPrimary),
         ),
       ],
     );
@@ -450,14 +476,14 @@ class _SignupScreenState extends State<SignupScreen> {
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: AppColors.textHint, fontSize: 13),
-            prefixIcon: Icon(icon, size: 17, color: AppColors.textSecondary),
+            hintStyle: TextStyle(color: AppColors.themed(context).textHint, fontSize: 13),
+            prefixIcon: Icon(icon, size: 17, color: AppColors.themed(context).textSecondary),
             suffixIcon: suffixIcon,
             filled: true,
-            fillColor: const Color(0xFFF9FAFB),
+            fillColor: AppColors.themed(context).inputFill,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.borderColor)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.themed(context).border)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.themed(context).border)),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.vibrantOrange, width: 1.5)),
             errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFDC2626))),
             focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5)),
@@ -473,20 +499,21 @@ class _SignupScreenState extends State<SignupScreen> {
     required List<DropdownMenuItem<T>> items,
     required ValueChanged<T?> onChanged,
   }) {
+    final t = AppColors.themed(context);
     return Container(
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
+        color: t.inputFill,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderColor),
+        border: Border.all(color: t.border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
           isExpanded: true,
-          style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 14, color: t.textPrimary),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: t.textSecondary),
           items: items,
           onChanged: onChanged,
         ),

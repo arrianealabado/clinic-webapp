@@ -66,7 +66,7 @@ class _PatientVitalsDialogState extends State<PatientVitalsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.themed(context).surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,7 +77,7 @@ class _PatientVitalsDialogState extends State<PatientVitalsDialog> {
               Expanded(
                 child: Text(
                   '${widget.patient.name}\'s Vitals',
-                  style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
+                  style: TextStyle(color: AppColors.themed(context).textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -101,7 +101,7 @@ class _PatientVitalsDialogState extends State<PatientVitalsDialog> {
           const SizedBox(height: 4),
           Text(
             DateFormat('MMM d, y, h:mm a').format(DateTime.now()),
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 11, color: AppColors.themed(context).textSecondary),
           ),
         ],
       ),
@@ -154,7 +154,7 @@ class _PatientVitalsDialogState extends State<PatientVitalsDialog> {
               children: [
                 Icon(icon, color: color, size: 14),
                 const SizedBox(width: 4),
-                Flexible(child: Text(title, style: const TextStyle(fontSize: 10, color: AppColors.textSecondary), overflow: TextOverflow.ellipsis)),
+                Flexible(child: Text(title, style: TextStyle(fontSize: 10, color: AppColors.themed(context).textSecondary), overflow: TextOverflow.ellipsis)),
               ],
             ),
             const SizedBox(height: 4),
