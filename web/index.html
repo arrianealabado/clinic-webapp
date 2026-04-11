@@ -41,6 +41,17 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // Capture recovery-link flag BEFORE Flutter loads.
+    // Dart's Uri.base uses document.baseURI which is stripped by the <base> tag,
+    // so we must read window.location.href here in plain JS.
+    (function() {
+      var href = window.location.href;
+      if (href.indexOf('type=recovery') !== -1 || href.indexOf('recovery=true') !== -1) {
+        window.sessionStorage.setItem('pending_recovery', 'true');
+      }
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

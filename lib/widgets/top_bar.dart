@@ -6,10 +6,12 @@ import '../providers/app_provider.dart';
 
 class TopBar extends StatefulWidget {
   final VoidCallback onProfileTap;
+  final void Function(String route)? onNavigate;
 
   const TopBar({
     super.key,
     required this.onProfileTap,
+    this.onNavigate,
   });
 
   @override
@@ -27,7 +29,8 @@ class _TopBarState extends State<TopBar> {
 
   void _showNotificationsPanel(BuildContext context) {
     final appProvider = context.read<AppProvider>();
-    final unreadAlerts = appProvider.alerts.where((a) => a.status == 'new').toList();
+    final allAlerts = appProvider.alerts.toList();
+    final hasUnread = allAlerts.any((a) => a.status == 'new');
 
     showDialog(
       context: context,
@@ -36,7 +39,7 @@ class _TopBarState extends State<TopBar> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text('Notifications'),
-            if (unreadAlerts.isNotEmpty)
+            if (hasUnread)
               TextButton(
                 onPressed: () {
                   appProvider.markAllAlertsRead();
@@ -49,29 +52,48 @@ class _TopBarState extends State<TopBar> {
         content: SizedBox(
           width: 400,
           height: 300,
-          child: unreadAlerts.isEmpty
-              ? const Center(
+          child: allAlerts.isEmpty
+              ? Center(
                   child: Text(
-                    'No new notifications',
-                    style: TextStyle(color: AppColors.textSecondary),
+                    'No notifications',
+                    style: TextStyle(color: AppColors.themed(context).textSecondary),
                   ),
                 )
               : ListView.builder(
-                  itemCount: unreadAlerts.length,
+                  itemCount: allAlerts.length,
                   itemBuilder: (context, index) {
-                    final alert = unreadAlerts[index];
-                    return ListTile(
-                      leading: Icon(
-                        alert.severity == 'critical'
-                            ? Icons.warning
-                            : Icons.info,
-                        color: alert.severity == 'critical'
-                            ? AppColors.danger
-                            : AppColors.warning,
+                    final alert = allAlerts[index];
+                    final isRead = alert.status != 'new';
+                    return Opacity(
+                      opacity: isRead ? 0.6 : 1.0,
+                      child: ListTile(
+                        leading: Icon(
+                          alert.severity == 'critical'
+                              ? Icons.warning
+                              : Icons.info,
+                          color: alert.severity == 'critical'
+                              ? AppColors.danger
+                              : AppColors.warning,
+                        ),
+                        title: Text(
+                          alert.title,
+                          style: TextStyle(
+                            fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                          ),
+                        ),
+                        subtitle: Text('${alert.patient} • ${alert.timestamp}'),
+                        trailing: isRead
+                            ? Icon(Icons.check_circle, size: 16, color: Colors.grey.shade400)
+                            : Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                        contentPadding: EdgeInsets.zero,
                       ),
-                      title: Text(alert.title),
-                      subtitle: Text('${alert.patient} • ${alert.timestamp}'),
-                      contentPadding: EdgeInsets.zero,
                     );
                   },
                 ),
@@ -92,11 +114,12 @@ class _TopBarState extends State<TopBar> {
     final appProvider = context.watch<AppProvider>();
     final isMobile = MediaQuery.of(context).size.width < 768;
     final unreadNotifications = appProvider.unreadAlerts;
+    final t = AppColors.themed(context);
 
     return Container(
       height: 70,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: t.surface,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
@@ -109,35 +132,60 @@ class _TopBarState extends State<TopBar> {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
         child: Row(
           children: [
+            // Hamburger menu for mobile
+            if (isMobile)
+              IconButton(
+                icon: Icon(Icons.menu, color: t.textSecondary),
+                onPressed: () => Scaffold.maybeOf(context)?.openDrawer(),
+              ),
             // Quick search
             Expanded(
               child: Container(
                 height: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.background,
+                  color: t.background,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: AppColors.divider,
+                    color: t.divider,
                     width: 1,
                   ),
                 ),
                 child: TextField(
                   controller: _searchController,
+                  onChanged: (value) {
+                    appProvider.setGlobalSearch(value);
+                  },
                   onSubmitted: (value) {
                     appProvider.setGlobalSearch(value);
+                    if (value.isNotEmpty && widget.onNavigate != null) {
+                      widget.onNavigate!('/patients');
+                    }
                   },
                   decoration: InputDecoration(
                     hintText: isMobile
                         ? 'Search...'
                         : 'Search patients, alerts...',
-                    hintStyle: const TextStyle(
-                      color: AppColors.textHint,
+                    hintStyle: TextStyle(
+                      color: t.textHint,
                       fontSize: 14,
                     ),
-                    prefixIcon: const Icon(
+                    prefixIcon: Icon(
                       Icons.search,
-                      color: AppColors.textSecondary,
+                      color: t.textSecondary,
                       size: 20,
+                    ),
+                    suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _searchController,
+                      builder: (context, value, _) {
+                        if (value.text.isEmpty) return const SizedBox.shrink();
+                        return IconButton(
+                          icon: Icon(Icons.close, size: 16, color: t.textSecondary),
+                          onPressed: () {
+                            _searchController.clear();
+                            appProvider.setGlobalSearch('');
+                          },
+                        );
+                      },
                     ),
                     border: InputBorder.none,
                     contentPadding:
@@ -153,9 +201,9 @@ class _TopBarState extends State<TopBar> {
             Stack(
               children: [
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.notifications_outlined,
-                    color: AppColors.textSecondary,
+                    color: t.textSecondary,
                     size: 24,
                   ),
                   onPressed: () => _showNotificationsPanel(context),
@@ -191,17 +239,47 @@ class _TopBarState extends State<TopBar> {
             const SizedBox(width: 8),
 
             // Messages
-            IconButton(
-              icon: const Icon(
-                Icons.mail_outlined,
-                color: AppColors.textSecondary,
-                size: 24,
-              ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Messages feature coming soon')),
-                );
-              },
+            Stack(
+              children: [
+                IconButton(
+                  icon: Icon(
+                    Icons.mail_outlined,
+                    color: t.textSecondary,
+                    size: 24,
+                  ),
+                  onPressed: () {
+                    widget.onNavigate?.call('/messages');
+                  },
+                ),
+                if (appProvider.unreadMessages > 0)
+                  Positioned(
+                    right: 4,
+                    top: 4,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      child: Center(
+                        child: Text(
+                          appProvider.unreadMessages > 99
+                              ? '99+'
+                              : appProvider.unreadMessages.toString(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(width: 24),
 
@@ -221,45 +299,27 @@ class _TopBarState extends State<TopBar> {
                             children: [
                               Text(
                                 user?.name ?? 'User',
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
+                                style: TextStyle(
+                                  color: t.textPrimary,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                 ),
                               ),
                               Text(
-                                user?.role ?? 'doctor',
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
+                                [
+                                  if (user?.role.isNotEmpty == true) '${user!.role[0].toUpperCase()}${user.role.substring(1)}',
+                                  if (user?.department.isNotEmpty == true) user!.department,
+                                  if (user?.specialization.isNotEmpty == true) user!.specialization,
+                                ].join(' · '),
+                                style: TextStyle(
+                                  color: t.textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(width: 12),
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                            child: Center(
-                              child: Text(
-                                user?.name
-                                        .split(' ')
-                                        .map((e) => e.isNotEmpty ? e[0] : '')
-                                        .join()
-                                        .toUpperCase() ??
-                                    'U',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
+                          _buildUserAvatar(user?.photoUrl, user?.name ?? 'U', 40),
                         ],
                       ),
                     ),
@@ -267,27 +327,52 @@ class _TopBarState extends State<TopBar> {
                 },
               )
             else
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: Center(
-                  child: Text(
-                    user?.name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').join().toUpperCase() ??
-                        'U',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
+              _buildUserAvatar(user?.photoUrl, user?.name ?? 'U', 40),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildUserAvatar(String? photoUrl, String name, double size) {
+    final initials = name
+        .split(' ')
+        .map((e) => e.isNotEmpty ? e[0] : '')
+        .join()
+        .toUpperCase();
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        shape: BoxShape.circle,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: photoUrl != null && photoUrl.isNotEmpty
+          ? Image.network(
+              photoUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(
+                  initials,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: size * 0.35,
+                  ),
+                ),
+              ),
+            )
+          : Center(
+              child: Text(
+                initials,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: size * 0.35,
+                ),
+              ),
+            ),
     );
   }
 }
